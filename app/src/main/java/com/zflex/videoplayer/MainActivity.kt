@@ -16,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -160,7 +159,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnSaveReel.isEnabled = false
         binding.tvSelectedMediaStatus.text = "প্রসেসিং চলছে, অনুগ্রহ করে অপেক্ষা করুন..."
 
-        // If no background music is selected and original is not muted, copy directly for fast & reliable save
         if (musicUri == null && !muteOriginal) {
             Thread {
                 val ok = copyUriToFile(videoUri, outFile)
@@ -178,10 +176,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Permanent Audio Mute / Background Music Merge via Media3 Transformer
         val videoItem = EditedMediaItem.Builder(MediaItem.fromUri(videoUri))
             .setRemoveAudio(muteOriginal)
-            .setEffects(androidx.media3.transformer.Effects(emptyList<Any>().map { it as Effect }, emptyList()))
             .build()
 
         val sequences = mutableListOf<EditedMediaItemSequence>()
