@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">ZFlex Video Player</string>
+    <string name="vault_title">আমার প্রাইভেট রিলস ভল্ট</string>
+    <string name="upload_reel">নতুন রিলস আপলোড</string>
+    <string name="open_folder_videos">ফোল্ডারের ভিডিও দেখুন</string>
+    <string name="mute_original_audio">মূল ভিডিওর সাউন্ড মিউট করুন</string>
+    <string name="pick_bg_music">ব্যাকগ্রাউন্ড মিউজিক সিলেক্ট করুন</string>
+    <string name="save_reel_btn">রিলস সেভ করুন</string>
+</resources>
