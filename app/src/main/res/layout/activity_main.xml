@@ -199,11 +199,11 @@
 
             <Button
                 android:id="@+id/btnCancelImport"
-                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:backgroundTint="#3A3A3F"
                 android:text="বাতিল"
-                android:textColor="#B0B0B8" />
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnSaveReel"
