@@ -43,14 +43,17 @@ class FolderReelsActivity : AppCompatActivity() {
 
     private fun loadFolderVideos(sourceUri: Uri?): List<PlayableVideo> {
         val allVideos = queryAllMediaStoreVideos()
-        if (sourceUri == null) return allVideos
+        if (sourceUri == null) {
+            return allVideos.map { PlayableVideo(it.title, it.uri) }
+        }
 
         val matched = allVideos.find { it.uri == sourceUri }
         if (matched != null) {
             val targetFolder = matched.folderKey
             val sameFolder = allVideos.filter { it.folderKey == targetFolder }
             if (sameFolder.isNotEmpty()) {
-                return sameFolder.sortedWith { a, b -> ReelsVaultManager.naturalCompare(a.title, b.title) }
+                return sameFolder
+                    .sortedWith { a, b -> ReelsVaultManager.naturalCompare(a.title, b.title) }
                     .map { PlayableVideo(it.title, it.uri) }
             }
         }
