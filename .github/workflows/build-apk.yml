@@ -20,6 +20,17 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Gradle 8.7 & Wrapper Jar
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate gradle-wrapper.jar if missing
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
