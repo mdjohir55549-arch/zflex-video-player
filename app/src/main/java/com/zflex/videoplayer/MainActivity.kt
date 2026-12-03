@@ -3,10 +3,12 @@ package com.zflex.videoplayer
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
@@ -14,8 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -23,6 +23,8 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.zflex.videoplayer.databinding.ActivityMainBinding
 import com.zflex.videoplayer.databinding.ItemReelGalleryBinding
 import java.io.File
@@ -60,6 +62,40 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickFolderForReelsLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri: Uri? ->
+        if (treeUri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+
+            val intent = Intent(this, FolderReelsActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = treeUri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        }
+    }
+
+    private val pickSingleVideoToPlayLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val intent = Intent(this, FolderReelsActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                setDataAndType(uri, "video/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -93,6 +129,40 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.btnOpenImportSheet.setOnClickListener {
+            binding.importPanel.visibility =
+                if (binding.importPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        binding.btnCancelImport.setOnClickListener {
+            binding.importPanel.visibility = View.GONE
+        }
+
+        binding.btnSelectFolder.setOnClickListener {
+            pickFolderForReelsLauncher.launch(null)
+        }
+
+        binding.btnSelectVideoFile.setOnClickListener {
+            pickSingleVideoToPlayLauncher.launch("video/*")
+        }
+
+        binding.tabGallery.setOnClickListener {
+            binding.tabGallery.setTextColor(Color.WHITE)
+            binding.tabReels.setTextColor(Color.parseColor("#9E9EA6"))
+            refreshUI()
+        }
+
+        binding.tabReels.setOnClickListener {
+            binding.tabReels.setTextColor(Color.WHITE)
+            binding.tabGallery.setTextColor(Color.parseColor("#9E9EA6"))
+            val reels = vaultManager.getReelsSortedByName()
+            if (reels.isEmpty()) {
+                Toast.makeText(this, "ভল্টে এখনো কোনো রিলস নেই।", Toast.LENGTH_SHORT).show()
+            } else {
+                startActivity(Intent(this, ReelsVaultActivity::class.java).putExtra("START_INDEX", 0))
+            }
+        }
+
         binding.btnPickVideo.setOnClickListener {
             val status = vaultManager.getStorageStatus()
             if (!status.canUploadMore) {
@@ -112,7 +182,12 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnSaveReel.setOnClickListener {
             val videoUri = selectedVideoUri ?: return@setOnClickListener
-            promptTitleAndProcessReel(videoUri, selectedMusicUri, binding.cbMuteOriginal.isChecked)
+            val customTitle = binding.etReelTitleInput.text?.toString()?.trim().orEmpty()
+            if (customTitle.isNotEmpty()) {
+                processAndSaveReel(customTitle, videoUri, selectedMusicUri, binding.cbMuteOriginal.isChecked)
+            } else {
+                promptTitleAndProcessReel(videoUri, selectedMusicUri, binding.cbMuteOriginal.isChecked)
+            }
         }
 
         binding.btnPlayAllVault.setOnClickListener {
@@ -133,7 +208,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun promptTitleAndProcessReel(videoUri: Uri, musicUri: Uri?, muteOriginal: Boolean) {
         val input = EditText(this).apply {
-            hint = "রিলসের নাম লিখুন (যেমন: Reel 01)"
+            hint = "রিলসের নাম লিখুন (যেমন: 01, 02...)"
         }
         AlertDialog.Builder(this)
             .setTitle("রিলস সেভ করুন")
@@ -228,8 +303,11 @@ class MainActivity : AppCompatActivity() {
     private fun resetSelectionAfterSave(message: String) {
         selectedVideoUri = null
         selectedMusicUri = null
+        binding.etReelTitleInput.setText("")
+        binding.etReelCaptionInput.setText("")
         binding.cbMuteOriginal.isChecked = false
         binding.btnSaveReel.isEnabled = false
+        binding.importPanel.visibility = View.GONE
         binding.tvSelectedMediaStatus.text = "কোনো নতুন ভিডিও সিলেক্ট করা হয়নি"
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         refreshUI()
@@ -251,17 +329,18 @@ class MainActivity : AppCompatActivity() {
     private fun refreshUI() {
         val status = vaultManager.getStorageStatus()
         binding.tvStorageInfo.text =
-            "আপলোডকৃত রিলস: ${status.uploadedCount}টি (${formatMb(status.totalUploadedBytes)})\n" +
-            "আরও আপলোড করা যাবে: প্রায় ${status.estimatedRemainingReels}টি (ফ্রি: ${formatMb(status.freeBytes)})"
+            "রিলস: ${status.uploadedCount}টি | ব্যবহৃত: ${formatMb(status.totalUploadedBytes)} | খালি: ${formatMb(status.freeBytes)}"
 
         if (status.warningMessage != null) {
             binding.tvStorageWarning.text = status.warningMessage
-            binding.tvStorageWarning.visibility = android.view.View.VISIBLE
+            binding.tvStorageWarning.visibility = View.VISIBLE
         } else {
-            binding.tvStorageWarning.visibility = android.view.View.GONE
+            binding.tvStorageWarning.visibility = View.GONE
         }
 
         val reels = vaultManager.getReelsSortedByName()
+        binding.tvEmptyVaultHint.visibility = if (reels.isEmpty()) View.VISIBLE else View.GONE
+
         binding.rvReelsGallery.adapter = ReelsGalleryAdapter(
             items = reels,
             onPlay = { index ->
